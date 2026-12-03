@@ -1,20 +1,9 @@
+
 import 'package:flutter/foundation.dart';
 
 class Api {
-static const String _laptopIp = '172.20.10.11';
-  static const int port = 8000;
-
-  static String get baseUrl {
-    if (kIsWeb) {
-      return 'http://localhost:$port/api';
-    }
-
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://$_laptopIp:$port/api';
-    }
-
-    return 'http://localhost:$port/api';
-  }
+  static const String baseUrl =
+      'https://kopi-kita-o6jhe1gur-asyifa1.vercel.app/api';
 
   static String get login => '$baseUrl/auth/login';
   static String get register => '$baseUrl/auth/register';
