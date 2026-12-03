@@ -23,8 +23,8 @@ app.use('/api/cart', cartRoutes);
 app.use('/api/orders', orderRoutes);
 
 
-// Akses gambar yang sudah diupload
-app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+// // Akses gambar yang sudah diupload
+// app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
 // Halaman utama API
 app.get('/', (req, res) => {

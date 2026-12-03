@@ -5,6 +5,7 @@ import { z } from 'zod';
 import db from '../config/db.js';
 import fs from 'fs';
 import path from 'path';
+import { uploadImage } from '../config/cloudinary.js';
 
 interface Product extends RowDataPacket {
   id: number;
@@ -90,12 +91,13 @@ export const getProductById = async (req: Request, res: Response) => {
 };
 
 // CREATE PRODUCT
+
 export const createProduct = async (req: Request, res: Response) => {
   try {
     const validation = productSchema.safeParse(req.body);
 
     if (!validation.success) {
-      if (req.file) fs.unlinkSync(req.file.path);
+      if (req.file?.path) fs.unlinkSync(req.file.path);
 
       return res.status(400).json({
         success: false,
@@ -112,7 +114,10 @@ export const createProduct = async (req: Request, res: Response) => {
     }
 
     const { category_id, name, description, price, stock } = validation.data;
-    const image = `/uploads/${req.file.filename}`;
+
+    const image = process.env.VERCEL === '1'
+      ? await uploadImage(req.file)
+      : `/uploads/${req.file.filename}`;
 
     const [result] = await db.execute<ResultSetHeader>(
       `INSERT INTO products
@@ -135,7 +140,7 @@ export const createProduct = async (req: Request, res: Response) => {
       }
     });
   } catch (error) {
-    if (req.file && fs.existsSync(req.file.path)) {
+    if (req.file?.path && fs.existsSync(req.file.path)) {
       fs.unlinkSync(req.file.path);
     }
 
@@ -147,14 +152,15 @@ export const createProduct = async (req: Request, res: Response) => {
   }
 };
 
+
 // UPDATE PRODUCT
+
+
 export const updateProduct = async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
 
     if (!Number.isInteger(id) || id < 1) {
-      if (req.file) fs.unlinkSync(req.file.path);
-
       return res.status(400).json({
         success: false,
         message: 'ID produk tidak valid'
@@ -165,10 +171,8 @@ export const updateProduct = async (req: Request, res: Response) => {
 
     if (
       !validation.success ||
-      Object.keys(req.body).length === 0 && !req.file
+      (Object.keys(req.body).length === 0 && !req.file)
     ) {
-      if (req.file) fs.unlinkSync(req.file.path);
-
       return res.status(400).json({
         success: false,
         message: 'Data produk tidak valid atau kosong',
@@ -182,8 +186,6 @@ export const updateProduct = async (req: Request, res: Response) => {
     );
 
     if (existing.length === 0) {
-      if (req.file) fs.unlinkSync(req.file.path);
-
       return res.status(404).json({
         success: false,
         message: 'Produk tidak ditemukan'
@@ -200,8 +202,11 @@ export const updateProduct = async (req: Request, res: Response) => {
       : oldProduct.description;
     const price = data.price ?? oldProduct.price;
     const stock = data.stock ?? oldProduct.stock;
+
     const image = req.file
-      ? `/uploads/${req.file.filename}`
+      ? process.env.VERCEL === '1'
+        ? await uploadImage(req.file)
+        : `/uploads/${req.file.filename}`
       : oldProduct.image;
 
     await db.execute(
@@ -212,8 +217,11 @@ export const updateProduct = async (req: Request, res: Response) => {
       [category_id, name, description, price, stock, image, id]
     );
 
-    // Hapus foto lama jika diganti dengan foto baru
-    if (req.file && oldProduct.image) {
+    if (
+      req.file &&
+      oldProduct.image?.startsWith('/uploads/') &&
+      process.env.VERCEL !== '1'
+    ) {
       const oldPath = path.join(
         process.cwd(),
         oldProduct.image.replace(/^\/uploads\//, 'uploads/')
@@ -238,10 +246,6 @@ export const updateProduct = async (req: Request, res: Response) => {
       }
     });
   } catch (error) {
-    if (req.file && fs.existsSync(req.file.path)) {
-      fs.unlinkSync(req.file.path);
-    }
-
     return res.status(500).json({
       success: false,
       message: 'Gagal memperbarui produk',
@@ -251,6 +255,7 @@ export const updateProduct = async (req: Request, res: Response) => {
 };
 
 // DELETE PRODUCT
+
 export const deleteProduct = async (req: Request, res: Response) => {
   try {
     const id = Number(req.params.id);
@@ -276,10 +281,12 @@ export const deleteProduct = async (req: Request, res: Response) => {
 
     await db.execute('DELETE FROM products WHERE id = ?', [id]);
 
-    if (products[0].image) {
+    const image = products[0].image;
+
+    if (image?.startsWith('/uploads/')) {
       const imagePath = path.join(
         process.cwd(),
-        products[0].image.replace(/^\/uploads\//, 'uploads/')
+        image.replace(/^\/uploads\//, 'uploads/')
       );
 
       if (fs.existsSync(imagePath)) {

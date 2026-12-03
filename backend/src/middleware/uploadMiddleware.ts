@@ -3,25 +3,28 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 
+const isVercel = process.env.VERCEL === '1';
+
 const uploadDir = path.join(process.cwd(), 'uploads');
 
-if (!fs.existsSync(uploadDir)) {
+if (!isVercel && !fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
+const storage = isVercel
+  ? multer.memoryStorage()
+  : multer.diskStorage({
+      destination: (req, file, cb) => {
+        cb(null, uploadDir);
+      },
 
-  filename: (req, file, cb) => {
-    const uniqueName =
-      Date.now() + '-' + Math.round(Math.random() * 1e9);
+      filename: (req, file, cb) => {
+        const uniqueName =
+          Date.now() + '-' + Math.round(Math.random() * 1e9);
 
-    cb(null, uniqueName + path.extname(file.originalname));
-  }
-});
-
+        cb(null, uniqueName + path.extname(file.originalname));
+      }
+    });
 
 const fileFilter = (
   req: Express.Request,
@@ -44,12 +47,9 @@ const fileFilter = (
   ) {
     cb(null, true);
   } else {
-    console.log('FORMAT FILE:', file.originalname, file.mimetype);
-
     cb(new Error('Format foto tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.'));
   }
 };
-
 
 const upload = multer({
   storage,
